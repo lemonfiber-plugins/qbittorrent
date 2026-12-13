@@ -36,9 +36,9 @@ WEBUI_PORT = 8081
 [[service]]
 id          = "qbittorrent-adapter"
 name        = "qBittorrent adapter"
-image       = "ghcr.io/lemonfiber/qbittorrent-adapter"
-digest      = "sha256:29baa008f09034c4b6b6a5da45939817b5d9ed5908456286b29a4109de46f07c"
-tag         = "main-c6bca4997559"
+image       = "ghcr.io/lemonfiber-plugins/qbittorrent"
+digest      = "sha256:da78f12fb3741a4c0f396cb6e423d90e421815a8375774738134189e30c2eeda"
+tag         = "main-0095ef57464b"
 criticality = "core"
 reaches     = ""
 asks_for    = "Nothing beyond this machine. It answers lemonfiber's download.torrent contract by signing in to qBittorrent, beside it, with the account lemonfiber minted for it."

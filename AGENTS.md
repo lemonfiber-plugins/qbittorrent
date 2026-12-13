@@ -1,4 +1,4 @@
-# AGENTS.md — plugin-qbittorrent
+# AGENTS.md — lemonfiber-plugins/qbittorrent
 
 > **Start at the roadmap and board on [lemonfiber.app](https://lemonfiber.app),
 > rendered from the report of where every unreleased version stands. Then the

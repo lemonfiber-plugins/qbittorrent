@@ -12,7 +12,7 @@ repository by a revision and the digests of its manifest and its tree, and
 lemonfiber compiles that tree in.
 lemonfiber reaches qBittorrent through the adapter this repository holds, which
 speaks lemonfiber's `download.torrent` contract in front of it: a Rust crate built
-on the core's adapter kit, into the image `ghcr.io/lemonfiber/qbittorrent-adapter`,
+on the core's adapter kit, into the image `ghcr.io/lemonfiber-plugins/qbittorrent`,
 published from every commit on `main` and from each tag the release train cuts.
 lemonfiber mints the web UI account the adapter signs in with, writes its name and
 the PBKDF2 hash of its password into qBittorrent's starting `qBittorrent.conf`,

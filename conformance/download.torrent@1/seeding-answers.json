@@ -1,5 +1,5 @@
 {
-  "recorded_from": "lscr.io/linuxserver/qbittorrent@sha256:f9ce3b344bcbb2b5921392879a2a8347fe03b52ee4c66fbe35ef5bc526545a5c",
+  "recorded_from": "lscr.io/linuxserver/qbittorrent@sha256:28815c59056685ecaa8a5daa56c632912093f834268f29763bb51c48600167fc",
   "note": "What a fresh qBittorrent is seeding: nothing.",
   "request": {"method": "POST", "path": "/lemonfiber/download.torrent/v1/seeding", "accept": "application/json"},
   "response": {

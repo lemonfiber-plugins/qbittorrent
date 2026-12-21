@@ -3,12 +3,11 @@
 
 use std::sync::Arc;
 
+use lemonfiber_adapter_kit::credential::{Account, AccountHolding};
 use lemonfiber_adapter_kit::endpoint::{describe, form_encoded, Endpoint};
 use lemonfiber_ports::http::{Http, Method, Request, Response};
 use lemonfiber_ports::service::Failure;
 use serde_json::{Map, Value};
-
-use crate::credential::{Credential, Holding};
 
 mod fetching;
 mod filing;
@@ -49,14 +48,18 @@ const FORM: &str = "application/x-www-form-urlencoded";
 /// A client for one qBittorrent, signed in to with the credential `held` supplies.
 pub struct Qbittorrent {
     endpoint: Endpoint,
-    held: Arc<dyn Holding>,
+    held: Arc<dyn AccountHolding>,
 }
 
 impl Qbittorrent {
     /// The qBittorrent reached at `base` over `http`, signed in to with what `held`
     /// supplies.
     #[must_use]
-    pub fn new(http: Arc<dyn Http>, base: impl Into<String>, held: Arc<dyn Holding>) -> Self {
+    pub fn new(
+        http: Arc<dyn Http>,
+        base: impl Into<String>,
+        held: Arc<dyn AccountHolding>,
+    ) -> Self {
         Self {
             endpoint: Endpoint::new(http, base, SERVICE),
             held,
@@ -71,8 +74,8 @@ impl Qbittorrent {
             .is_ok_and(|response| response.is_success() || response.status == SIGNED_OUT)
     }
 
-    fn credential(&self) -> Result<Credential, Failure> {
-        self.held.credential().map_err(|why| {
+    fn credential(&self) -> Result<Account, Failure> {
+        self.held.account().map_err(|why| {
             self.endpoint.refused(&format!(
                 "this adapter holds no credential for qBittorrent: {why}"
             ))
@@ -89,10 +92,11 @@ impl Qbittorrent {
                 .collect(),
             body: form.map(form_encoded),
             pinned: None,
+            deadline: None,
         }
     }
 
-    async fn login(&self, credential: &Credential) -> Result<(), Failure> {
+    async fn login(&self, credential: &Account) -> Result<(), Failure> {
         let request = self.request(
             Method::Post,
             LOGIN,

@@ -29,6 +29,7 @@ user_mode   = "puid-env"
 network     = { via = "network.egress-guard" }
 native      = "qbittorrent"
 replaces    = "qbittorrent"
+recorded_replacements = { "qBittorrent/qBittorrent.conf" = "recording/qbittorrent/qBittorrent.conf" }
 
 [service.env]
 WEBUI_PORT = 8081

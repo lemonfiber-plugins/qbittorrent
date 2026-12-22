@@ -29,6 +29,7 @@ the port its web UI listens on, which is the port a request's `Host` is held to.
 | `plugin.toml` | The part's manifest |
 | `config/qbittorrent/` | The files qBittorrent starts with, written into its configuration directory |
 | `recordings/qbittorrent/` | The responses its proofs are held to |
+| `recording/qbittorrent/` | The configuration qBittorrent is recorded over in place of its starting one: the same file with DHT, local peer discovery and the peer-country lookup off, so a recording reaches nothing outside it; an install keeps them on |
 | `src/` | The adapter |
 | `conformance/download.torrent@1/` | The adapter's answer to each conformance case, in front of the pinned qBittorrent |
 | `Dockerfile` | The adapter's image |

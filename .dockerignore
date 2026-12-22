@@ -3,5 +3,6 @@ target
 .lemonfiber
 config
 conformance
+recording
 recordings
 tests

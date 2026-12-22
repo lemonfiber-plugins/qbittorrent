@@ -8,9 +8,9 @@ use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::Router;
+use lemonfiber_adapter_kit::credential::Account;
 use lemonfiber_adapter_kit::web::Web;
 use lemonfiber_ports::service::{Download, Failure, Transfers};
-use qbittorrent_adapter::credential::Credential;
 use qbittorrent_adapter::qbittorrent::Qbittorrent;
 use tokio::net::TcpListener;
 
@@ -106,7 +106,7 @@ async fn asked(shape: Shape, web_ui_port: Option<u16>) -> Option<Result<Vec<Down
     let qbittorrent = Qbittorrent::new(
         Arc::new(Web::keeping_sessions().ok()?),
         format!("http://127.0.0.1:{port}"),
-        Arc::new(Credential {
+        Arc::new(Account {
             username: USERNAME.to_owned(),
             password: PASSWORD.to_owned(),
         }),

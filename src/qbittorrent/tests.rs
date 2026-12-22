@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
+use lemonfiber_adapter_kit::credential::{Account, AccountHolding};
 use lemonfiber_fixtures::http::{Answer, Fake};
 use lemonfiber_ports::http::Method;
 use lemonfiber_ports::service::{Failure, Transfers};
 
 use super::Qbittorrent;
-use crate::credential::{Credential, Holding};
 
 pub(super) const BASE: &str = "http://127.0.0.1:8081";
 
@@ -24,7 +24,7 @@ pub(super) fn client(replies: Vec<(u16, &'static str)>) -> (Qbittorrent, Arc<Fak
             .map(|(status, body)| Answer::reply(status, body))
             .collect(),
     );
-    let held = Credential {
+    let held = Account {
         username: "admin".to_owned(),
         password: a_password(),
     };
@@ -40,8 +40,8 @@ pub(super) fn asked(http: &Fake) -> Vec<(Method, String, Option<String>)> {
 
 struct Nothing;
 
-impl Holding for Nothing {
-    fn credential(&self) -> Result<Credential, String> {
+impl AccountHolding for Nothing {
+    fn account(&self) -> Result<Account, String> {
         Err("upstream.json could not be read: not found".to_owned())
     }
 }

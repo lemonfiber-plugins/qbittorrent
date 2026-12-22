@@ -29,6 +29,7 @@ the port its web UI listens on, which is the port a request's `Host` is held to.
 | `plugin.toml` | The part's manifest |
 | `config/qbittorrent/` | The files qBittorrent starts with, written into its configuration directory |
 | `recordings/qbittorrent/` | The responses its proofs are held to |
+| `recording/qbittorrent/` | The configuration qBittorrent is recorded over in place of its starting one: the same file with DHT, local peer discovery and the peer-country lookup off, so a recording reaches nothing outside it; an install keeps them on |
 | `src/` | The adapter |
 | `conformance/download.torrent@1/` | The adapter's answer to each conformance case, in front of the pinned qBittorrent |
 | `Dockerfile` | The adapter's image |
@@ -37,14 +38,17 @@ the port its web UI listens on, which is the port a request's `Host` is held to.
 
 ## Checks
 
-The plugin verdict is one job of spec's
+The plugin verdict is spec's
 [`first-party-plugin`](https://github.com/lemonfiber/spec/blob/main/.github/workflows/first-party-plugin.yml)
 workflow: the manifest as the lemonfiber `targets.toml` names reads it, every
-proof against its recording, and every pinned digest. The adapter is held to its
-format, its lints, its tests, full line coverage and its dependency policy, its
-image runs as lemonfiber runs it, and `recordings` takes every conformance case
-again against the pinned qBittorrent. `just ci` runs the gates that need nothing but
-this tree.
+proof against its recording, every pinned digest, and every recording taken again
+against the pinned qBittorrent with the adapter built from this tree. The adapter is
+held to its format, its lints, its tests, full line coverage, its dependency policy
+and the toolchain it promises by spec's
+[`adapter-rust`](https://github.com/lemonfiber/spec/blob/main/.github/workflows/adapter-rust.yml)
+workflow, and its image runs as lemonfiber runs it in
+[`adapter-image`](https://github.com/lemonfiber/spec/blob/main/.github/workflows/adapter-image.yml).
+`just ci` runs the gates that need nothing but this tree.
 
 ## Licence
 

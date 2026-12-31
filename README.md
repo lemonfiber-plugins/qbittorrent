@@ -22,6 +22,12 @@ or `204` with one named `QBT_SID_` and its web UI port, and carries whichever it
 qBittorrent's host-header validation stays on: every address it is reached by names
 the port its web UI listens on, which is the port a request's `Host` is held to.
 
+A torrent you add yourself, without a category, lands in `downloads/complete` in
+your data folder. qBittorrent keeps a folder you chose instead: change it in its
+options, under Downloads, as the default save path. Where it still uses the
+folder it was first set up with, `/downloads`, which is no folder of yours, the
+adapter changes that once, and moves nothing that is already downloaded.
+
 ## What is here
 
 | Path | What it is |

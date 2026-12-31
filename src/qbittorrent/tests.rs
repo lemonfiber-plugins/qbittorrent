@@ -120,7 +120,7 @@ async fn without_a_credential_nothing_is_asked_and_the_refusal_says_why() {
         .await;
     assert!(
         matches!(&refused, Err(Failure::Refused { detail, .. })
-            if detail == "this adapter holds no credential for qBittorrent: upstream.json could not be read: not found"),
+            if detail.contains("the account lemonfiber keeps for qBittorrent in upstream.json")),
         "{refused:?}"
     );
     assert!(http.requests().is_empty());

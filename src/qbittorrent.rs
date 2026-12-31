@@ -48,7 +48,8 @@ const SET_COOKIE: &str = "set-cookie";
 
 const COOKIE: &str = "Cookie";
 
-const NO_CREDENTIAL: &str = "this adapter holds no credential for qBittorrent";
+const NO_CREDENTIAL: &str =
+    "this adapter could not read the account lemonfiber keeps for qBittorrent in upstream.json";
 
 const UNREAD_SIGN_IN: &str =
     "qBittorrent said neither that it took the sign-in nor that it did not";
@@ -108,10 +109,9 @@ impl Qbittorrent {
     }
 
     fn credential(&self) -> Result<Account, Failure> {
-        self.held.account().map_err(|why| {
-            self.endpoint
-                .refused_after(NO_CREDENTIAL, &self.endpoint.refused(&why))
-        })
+        self.held
+            .account()
+            .map_err(|_| self.endpoint.refused_itself(NO_CREDENTIAL))
     }
 
     fn request(&self, method: Method, path: &str, form: Option<&[(&str, &str)]>) -> Request {

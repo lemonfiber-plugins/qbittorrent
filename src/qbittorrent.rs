@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use lemonfiber_adapter_kit::credential::{Account, AccountHolding};
-use lemonfiber_adapter_kit::endpoint::{describe, form_encoded, Endpoint};
+use lemonfiber_adapter_kit::endpoint::{form_encoded, Endpoint};
 use lemonfiber_ports::http::{Http, Method, Request, Response};
 use lemonfiber_ports::service::Failure;
 use serde_json::{Map, Value};
@@ -127,7 +127,10 @@ impl Qbittorrent {
             self.refusal.keep(presented(credential));
             Err(self.endpoint.unauthorised())
         } else {
-            Err(self.endpoint.refused(&describe(&response)))
+            Err(self.endpoint.refused(&format!(
+                "it answered HTTP {} to the sign-in",
+                response.status
+            )))
         }
     }
 

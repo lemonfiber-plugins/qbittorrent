@@ -158,3 +158,18 @@ async fn a_client_that_stops_answering_after_signing_in_is_unavailable() {
         Err(Failure::Unavailable { .. })
     ));
 }
+
+#[tokio::test]
+async fn a_refused_sign_in_repeats_no_password() {
+    for refusing in [
+        (500, "could not sign in admin / cdefghijklmnopqr"),
+        (401, "username=admin&password=cdefghijklmnopqr"),
+        (200, "wrong: cdefghijklmnopqr"),
+    ] {
+        let (qbittorrent, http) = client(vec![OUT, refusing]);
+        let said = format!("{:?}", qbittorrent.transfers().await);
+        assert_eq!(asked(&http).len(), 2, "{refusing:?}");
+        assert!(!said.contains(&a_password()), "{said}");
+    }
+    assert_eq!(a_password(), "cdefghijklmnopqr");
+}

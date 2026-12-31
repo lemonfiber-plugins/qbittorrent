@@ -45,7 +45,7 @@ reaches     = ""
 asks_for    = "Nothing beyond this machine. It answers lemonfiber's download.torrent contract by signing in to qBittorrent, beside it, with the account lemonfiber minted for it."
 config_path = "/config"
 listens     = 8080
-speaks      = ["download.torrent@1"]
+speaks      = ["download.torrent@1.2"]
 fronts      = "qbittorrent"
 provides    = ["download.torrent"]
 upstream    = { username = { secret = "upstream-username" }, password = { secret = "upstream-password" } }

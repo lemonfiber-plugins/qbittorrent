@@ -16,13 +16,18 @@ pub const UPSTREAM: &str = "qBittorrent";
 
 include!(concat!(env!("OUT_DIR"), "/fronted.rs"));
 
+/// The minor of `download.torrent@1` this adapter answers up to: that of the id, category,
+/// state and time each item of `transfers` carries.
+pub const TORRENT_MINOR: u32 = 2;
+
 /// What this adapter says it is: the contract it speaks and the release it supports.
 #[must_use]
 pub fn about() -> About {
     About {
-        speaks: vec![lemonfiber_contract::spoken(
+        speaks: vec![lemonfiber_contract::spoken_at(
             download::torrent::CAPABILITY,
             download::torrent::MAJOR,
+            TORRENT_MINOR,
         )],
         upstream: UPSTREAM.to_owned(),
         releases: vec![Release {

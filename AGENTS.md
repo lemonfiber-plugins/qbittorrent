@@ -10,7 +10,7 @@
 ## What this repo is
 
 qBittorrent as a first-party lemonfiber plugin: `plugin.toml` and the adapter
-that speaks the `download.torrent@1` contract in front of qBittorrent. The adapter is the Rust crate at the root, built on
+that speaks the `download.torrent@1.2` contract in front of qBittorrent. The adapter is the Rust crate at the root, built on
 `lemonfiber-adapter-kit` from the core at the commit `Cargo.toml` pins, into the
 image the `Dockerfile` builds. `release.yml` publishes that image from every
 commit on `main` and from the train's tag. The

@@ -17,10 +17,11 @@ pub(super) fn a_password() -> String {
     ('c'..='r').collect()
 }
 
+/// A client of a qBittorrent that takes its sign-in and then answers `replies` in turn.
 pub(super) fn client(replies: Vec<(u16, &'static str)>) -> (Qbittorrent, Arc<Fake>) {
     let http = Fake::in_turn(
-        replies
-            .into_iter()
+        std::iter::once(IN)
+            .chain(replies)
             .map(|(status, body)| Answer::reply(status, body))
             .collect(),
     );
@@ -31,9 +32,11 @@ pub(super) fn client(replies: Vec<(u16, &'static str)>) -> (Qbittorrent, Arc<Fak
     (Qbittorrent::new(http.clone(), BASE, Arc::new(held)), http)
 }
 
+/// What was asked after the first sign-in.
 pub(super) fn asked(http: &Fake) -> Vec<(Method, String, Option<String>)> {
     http.requests()
         .into_iter()
+        .skip(1)
         .map(|one| (one.method, one.url, one.body))
         .collect()
 }
@@ -48,9 +51,13 @@ impl AccountHolding for Nothing {
 
 #[tokio::test]
 async fn a_session_already_held_is_asked_under_without_signing_in() {
-    let (qbittorrent, http) = client(vec![(200, "[]"), (200, "[]")]);
-    assert_eq!(qbittorrent.transfers().await.ok(), Some(Vec::new()));
-    assert_eq!(asked(&http).len(), 2);
+    let (qbittorrent, http) = client(vec![(200, "[]"); 4]);
+    for _ in 0..2 {
+        assert_eq!(qbittorrent.transfers().await.ok(), Some(Vec::new()));
+    }
+    let sent = asked(&http);
+    assert_eq!(sent.len(), 4);
+    assert!(sent.iter().all(|(_, url, _)| !url.ends_with("/auth/login")));
 }
 
 #[tokio::test]
@@ -72,7 +79,7 @@ async fn a_session_it_does_not_hold_is_opened_with_the_credential_and_asked_agai
     );
     assert!(http
         .requests()
-        .get(1)
+        .get(2)
         .is_some_and(|login| login.headers.contains(&(
             "Content-Type".to_owned(),
             "application/x-www-form-urlencoded".to_owned()
@@ -83,7 +90,7 @@ async fn a_session_it_does_not_hold_is_opened_with_the_credential_and_asked_agai
 async fn the_five_line_signs_in_with_no_content_and_refuses_with_unauthorised() {
     let (signed_in, _) = client(vec![OUT, (204, ""), (200, "[]"), (200, "[]")]);
     assert!(signed_in.transfers().await.is_ok());
-    for refused in [(401, ""), (200, "Fails."), (403, "")] {
+    for refused in [(401, ""), (200, "Fails.")] {
         let (qbittorrent, _) = client(vec![OUT, refused]);
         assert!(
             matches!(
@@ -93,6 +100,11 @@ async fn the_five_line_signs_in_with_no_content_and_refuses_with_unauthorised() 
             "{refused:?}"
         );
     }
+    let (shut, _) = client(vec![OUT, (403, "banned")]);
+    assert!(matches!(
+        shut.transfers().await,
+        Err(Failure::Unavailable { .. })
+    ));
     let (other, _) = client(vec![OUT, (200, "")]);
     assert!(matches!(
         other.transfers().await,
@@ -147,7 +159,7 @@ async fn a_call_refused_as_unauthorised_is_unauthorised() {
         qbittorrent.transfers().await,
         Err(Failure::Unauthorised { .. })
     ));
-    assert_eq!(http.requests().len(), 1);
+    assert_eq!(asked(&http).len(), 1);
 }
 
 #[tokio::test]
@@ -172,4 +184,31 @@ async fn a_refused_sign_in_repeats_no_password() {
         assert!(!said.contains(&a_password()), "{said}");
     }
     assert_eq!(a_password(), "cdefghijklmnopqr");
+}
+
+#[tokio::test]
+async fn an_account_qbittorrent_refused_is_presented_again_only_once_it_was_away() {
+    let http = Fake::in_turn(vec![
+        Answer::reply(401, ""),
+        Answer::unreached("starting again"),
+        Answer::reply(204, ""),
+        Answer::reply(200, "[]"),
+        Answer::reply(200, "[]"),
+    ]);
+    let held = Account {
+        username: "admin".to_owned(),
+        password: a_password(),
+    };
+    let qbittorrent = Qbittorrent::new(http.clone(), BASE, Arc::new(held));
+    assert!(matches!(
+        qbittorrent.transfers().await,
+        Err(Failure::Unauthorised { .. })
+    ));
+    assert!(matches!(
+        qbittorrent.transfers().await,
+        Err(Failure::Remembered { .. })
+    ));
+    assert_eq!(http.requests().len(), 1);
+    assert!(!qbittorrent.answers().await);
+    assert!(qbittorrent.transfers().await.is_ok());
 }

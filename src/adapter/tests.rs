@@ -76,7 +76,10 @@ async fn an_unreachable_qbittorrent_is_answered_as_the_refusal_the_contract_decl
 
 #[tokio::test]
 async fn an_operation_is_answered_from_what_qbittorrent_says() {
-    let fake = Fake::always(Answer::reply(200, r#"{"listen_port":51413}"#));
+    let fake = Fake::in_turn(vec![
+        Answer::reply(200, "Ok."),
+        Answer::reply(200, r#"{"listen_port":51413}"#),
+    ]);
     let (status, body) =
         answered_by(&fake, "POST", "/lemonfiber/download.torrent/v1/peer_port").await;
     assert_eq!(

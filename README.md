@@ -19,6 +19,8 @@ the PBKDF2 hash of its password into qBittorrent's starting `qBittorrent.conf`,
 writes both into the adapter's `upstream.json`, and hands them to nothing else.
 The adapter signs in whether qBittorrent answers `200 Ok.` with a cookie named `SID`
 or `204` with one named `QBT_SID_` and its web UI port, and carries whichever it set.
+A session serves only the account it was opened with. A password qBittorrent refused
+is not presented again by itself: it bans whoever gives five wrong ones, for an hour.
 qBittorrent's host-header validation stays on: every address it is reached by names
 the port its web UI listens on, which is the port a request's `Host` is held to.
 

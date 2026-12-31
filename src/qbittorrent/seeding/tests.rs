@@ -69,7 +69,7 @@ async fn a_name_held_never_or_twice_is_refused_rather_than_guessed_at() {
     for listing in [NONE, (200, TWO_OF_A_NAME)] {
         let (qbittorrent, http) = client(vec![listing]);
         assert!(qbittorrent.stop_seeding("Show.S01E01").await.is_err());
-        assert_eq!(http.requests().len(), 1);
+        assert_eq!(asked(&http).len(), 1);
     }
 }
 

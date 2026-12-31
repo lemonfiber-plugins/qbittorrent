@@ -1,12 +1,20 @@
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use lemonfiber_adapter_kit::credential::{Account, AccountHolding};
 use lemonfiber_adapter_kit::endpoint::form_encoded;
-use lemonfiber_fixtures::http::Fake;
+use lemonfiber_fixtures::http::{Answer, Fake};
+use lemonfiber_ports::service::Transfers as _;
 
-use super::super::tests::{asked, client, BASE};
+use super::super::tests::{asked, client, BASE, IN, OUT};
+use super::super::Qbittorrent;
 
 const STARTED_WITH: &str =
     r#"{"save_path":"/downloads/","temp_path":"/downloads/incomplete","auto_tmm_enabled":true}"#;
+
+const A_MOMENT: Duration = Duration::from_millis(1);
+
+const LONG_AFTER: Duration = Duration::from_millis(100);
 
 fn set(http: &Fake) -> Vec<Option<String>> {
     asked(http)
@@ -60,4 +68,60 @@ async fn it_looks_again_until_qbittorrent_can_be_asked_and_then_no_more() {
     let (qbittorrent, http) = client(vec![(500, ""), (200, STARTED_WITH), (200, "")]);
     qbittorrent.landing(Duration::from_millis(1)).await;
     assert_eq!(asked(&http).len(), 3);
+}
+
+struct Changing(Mutex<&'static str>);
+
+impl AccountHolding for Changing {
+    fn account(&self) -> Result<Account, String> {
+        Ok(Account {
+            username: "admin".to_owned(),
+            password: (*self.0.lock().unwrap_or_else(PoisonError::into_inner)).to_owned(),
+        })
+    }
+}
+
+#[tokio::test]
+async fn an_account_qbittorrent_refused_or_is_shut_to_is_not_presented_again() {
+    for refusing in [(401, ""), (200, "Fails."), (403, "banned")] {
+        let (qbittorrent, http) = client(vec![OUT, refusing]);
+        let looking = tokio::time::timeout(LONG_AFTER, qbittorrent.landing(A_MOMENT));
+        assert!(looking.await.is_err(), "{refusing:?}");
+        assert_eq!(asked(&http).len(), 2, "{refusing:?}");
+    }
+}
+
+#[tokio::test]
+async fn it_looks_again_once_another_account_is_held() {
+    let http = Fake::in_turn(
+        [OUT, (401, ""), OUT, IN, (200, STARTED_WITH), (200, "")]
+            .map(|(status, body)| Answer::reply(status, body))
+            .into(),
+    );
+    let held = Arc::new(Changing(Mutex::new("one")));
+    let qbittorrent = Qbittorrent::new(http.clone(), BASE, held.clone());
+    let looking = tokio::time::timeout(LONG_AFTER, qbittorrent.landing(A_MOMENT));
+    assert!(looking.await.is_err());
+    *held.0.lock().unwrap_or_else(PoisonError::into_inner) = "another";
+    qbittorrent.landing(A_MOMENT).await;
+    assert_eq!(set(&http).len(), 1);
+}
+
+#[tokio::test]
+async fn it_looks_again_once_qbittorrent_took_the_account_from_somebody_who_asked() {
+    let (qbittorrent, http) = client(vec![
+        OUT,
+        (401, ""),
+        OUT,
+        IN,
+        (200, "[]"),
+        (200, "[]"),
+        (200, STARTED_WITH),
+        (200, ""),
+    ]);
+    let looking = tokio::time::timeout(LONG_AFTER, qbittorrent.landing(A_MOMENT));
+    assert!(looking.await.is_err());
+    assert_eq!(qbittorrent.transfers().await.ok(), Some(Vec::new()));
+    qbittorrent.landing(A_MOMENT).await;
+    assert_eq!(set(&http).len(), 1);
 }

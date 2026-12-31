@@ -9,10 +9,13 @@ use lemonfiber_ports::http::{Http, Method, Request, Response};
 use lemonfiber_ports::service::Failure;
 use serde_json::{Map, Value};
 
+use refusal::Refusal;
+
 mod fetching;
 mod filing;
 mod landing;
 mod peering;
+mod refusal;
 mod seeding;
 mod throttling;
 mod transfers;
@@ -50,6 +53,7 @@ const FORM: &str = "application/x-www-form-urlencoded";
 pub struct Qbittorrent {
     endpoint: Endpoint,
     held: Arc<dyn AccountHolding>,
+    refusal: Refusal,
 }
 
 impl Qbittorrent {
@@ -64,6 +68,7 @@ impl Qbittorrent {
         Self {
             endpoint: Endpoint::new(http, base, SERVICE),
             held,
+            refusal: Refusal::default(),
         }
     }
 
@@ -81,6 +86,12 @@ impl Qbittorrent {
                 "this adapter holds no credential for qBittorrent: {why}"
             ))
         })
+    }
+
+    fn is_refused(&self) -> bool {
+        self.held
+            .account()
+            .is_ok_and(|account| self.refusal.is(presented(&account)))
     }
 
     fn request(&self, method: Method, path: &str, form: Option<&[(&str, &str)]>) -> Request {
@@ -109,9 +120,11 @@ impl Qbittorrent {
         let response = self.endpoint.send(&request).await?;
         if response.status == SIGNED_IN || (response.is_success() && response.body.trim() == TAKEN)
         {
+            self.refusal.forget();
             Ok(())
         } else if [SIGNED_OUT, REFUSED].contains(&response.status) || response.body.trim() == FAILS
         {
+            self.refusal.keep(presented(credential));
             Err(self.endpoint.unauthorised())
         } else {
             Err(self.endpoint.refused(&describe(&response)))
@@ -152,6 +165,10 @@ impl Qbittorrent {
         let asked = Value::Object(preferences).to_string();
         self.wrote(SET_PREFERENCES, &[("json", &asked)]).await
     }
+}
+
+fn presented(account: &Account) -> (&str, &str) {
+    (account.username.as_str(), account.password.as_str())
 }
 
 #[cfg(test)]

@@ -23,10 +23,13 @@ qBittorrent's host-header validation stays on: every address it is reached by na
 the port its web UI listens on, which is the port a request's `Host` is held to.
 
 A torrent you add yourself, without a category, lands in `downloads/complete` in
-your data folder. qBittorrent keeps a folder you chose instead: change it in its
-options, under Downloads, as the default save path. Where it still uses the
-folder it was first set up with, `/downloads`, which is no folder of yours, the
-adapter changes that once, and moves nothing that is already downloaded.
+your data folder. To have another folder, change the default save path in
+qBittorrent's options, under Downloads; the adapter leaves a folder you chose as
+it is. Where qBittorrent still names `/downloads`, which is no folder of yours,
+the adapter sets `downloads/complete` in its place, unless qBittorrent is set to
+relocate torrents when the default save path changes: then change it yourself. A
+torrent that stands as failed because its folder could not be written: remove it
+and add it again.
 
 ## What is here
 

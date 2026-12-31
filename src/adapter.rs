@@ -3,8 +3,9 @@
 use std::sync::Arc;
 
 use lemonfiber_adapter_kit::{Kit, Readiness};
-use lemonfiber_contract::adapter::{About, Release};
+use lemonfiber_contract::adapter::{About, Release, Statement};
 use lemonfiber_contract::capabilities::download;
+use lemonfiber_contract::Spoken;
 
 use crate::qbittorrent::Qbittorrent;
 
@@ -16,25 +17,28 @@ pub const UPSTREAM: &str = "qBittorrent";
 
 include!(concat!(env!("OUT_DIR"), "/fronted.rs"));
 
-/// The minor of `download.torrent@1` this adapter answers up to: that of the id, category,
-/// state and time each item of `transfers` carries.
-pub const TORRENT_MINOR: u32 = 2;
+/// The minor of `download.torrent` this adapter knows every operation and field up to.
+const TORRENT_MINOR: u32 = 2;
 
-/// What this adapter says it is: the contract it speaks and the release it supports.
-#[must_use]
-pub fn about() -> About {
-    About {
-        speaks: vec![lemonfiber_contract::spoken_at(
-            download::torrent::CAPABILITY,
-            download::torrent::MAJOR,
-            TORRENT_MINOR,
-        )],
-        upstream: UPSTREAM.to_owned(),
+/// Each contract this adapter speaks, offering every operation of it.
+const SPEAKS: &[Spoken] = &[download::torrent::speaking(TORRENT_MINOR)];
+
+/// What this adapter states of itself: what it speaks and offers, and the release it supports.
+fn statement() -> Statement {
+    Statement {
+        speaks: SPEAKS,
+        upstream: UPSTREAM,
         releases: vec![Release {
             version: RELEASE.to_owned(),
             digest: DIGEST.to_owned(),
         }],
     }
+}
+
+/// What this adapter says it is.
+#[must_use]
+pub fn about() -> About {
+    statement().about()
 }
 
 /// The contract, served from `qbittorrent` under `key`, ready while qBittorrent answers.
@@ -45,7 +49,7 @@ pub fn kit(key: String, qbittorrent: Arc<Qbittorrent>) -> Kit {
         let asked = Arc::clone(&asked);
         Box::pin(async move { asked.answers().await })
     });
-    Kit::new(key, about())
+    Kit::new(key, statement())
         .ready_when(ready)
         .serving(download::torrent::served(qbittorrent))
 }

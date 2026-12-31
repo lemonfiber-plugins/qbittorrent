@@ -3,14 +3,15 @@ use std::sync::Arc;
 use axum::http::StatusCode;
 use axum::Router;
 use lemonfiber_adapter_kit::credential::Account;
-use lemonfiber_adapter_kit::testing::{answers_under_its_key_alone, asked, KEY};
+use lemonfiber_adapter_kit::testing::{answers_under_its_key_alone, asked, unborne, KEY};
+use lemonfiber_adapter_kit::Kit;
 use lemonfiber_contract::adapter::ready_path;
 use lemonfiber_fixtures::http::{Answer, Fake};
 
 use super::{about, kit, ADDRESS, DIGEST, RELEASE, UPSTREAM};
 use crate::qbittorrent::Qbittorrent;
 
-fn served(fake: &Arc<Fake>) -> Router {
+fn in_front_of(fake: &Arc<Fake>) -> Kit {
     let qbittorrent = Qbittorrent::new(
         fake.clone(),
         ADDRESS,
@@ -19,7 +20,11 @@ fn served(fake: &Arc<Fake>) -> Router {
             password: ('a'..='p').collect(),
         }),
     );
-    kit(KEY.to_owned(), Arc::new(qbittorrent)).router()
+    kit(KEY.to_owned(), Arc::new(qbittorrent))
+}
+
+fn served(fake: &Arc<Fake>) -> Router {
+    in_front_of(fake).router()
 }
 
 async fn answered_by(fake: &Arc<Fake>, method: &str, path: &str) -> (StatusCode, Vec<u8>) {
@@ -37,6 +42,14 @@ fn it_speaks_the_torrent_contract_and_names_the_release_its_recordings_were_take
             .map(|release| (release.version.as_str(), release.digest.as_str()))
             .collect::<Vec<_>>(),
         [(RELEASE, DIGEST)]
+    );
+}
+
+#[tokio::test]
+async fn it_answers_every_operation_it_says_it_offers_and_no_other() {
+    assert_eq!(
+        unborne(&in_front_of(&Fake::silent()), &[]).await,
+        Vec::<String>::new()
     );
 }
 

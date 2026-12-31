@@ -8,7 +8,8 @@ IMAGE = f"{SERVICE['image']}@{SERVICE['digest']}"
 STARTING = pathlib.Path("config/qbittorrent/qBittorrent/qBittorrent.conf")
 LOOKS_WITHIN = 150
 NAME, WORD = "landing", secrets.token_hex(16)
-HOST = "172.30.0.1"
+FIRST, SECOND = "first.bin", "second.bin"
+NET = "landing"
 wrong = []
 
 
@@ -35,12 +36,22 @@ def ask(url, data=None, headers=None, opener=urllib.request.build_opener()):
     with opener.open(urllib.request.Request(url, data=data, headers=headers or {}), timeout=20) as answer: return answer.read().decode("utf-8", "replace")
 
 
+def gateway():
+    """Where a container of the network finds this machine."""
+    docker("network", "create", NET)
+    return docker("network", "inspect", "-f", "{{(index .IPAM.Config 0).Gateway}}", NET).stdout.strip()
+
+
+HOST = gateway()
+
+
 class Threads(socketserver.ThreadingMixIn, socketserver.TCPServer): allow_reuse_address = daemon_threads = True
 
 
 class Web(http.server.BaseHTTPRequestHandler):
     """Every torrent's file, as a web seed serves it."""
-    def log_message(self, *_): pass
+    def log_message(self, *_):
+        """Nothing is said of each request."""
     def do_HEAD(self): self.do_GET()
     def do_GET(self):
         body = PAYLOADS[self.path.strip("/")]
@@ -62,11 +73,11 @@ def bencode(value):
 
 def torrent(title):
     body, piece = PAYLOADS[title], 1 << 18
-    pieces = b"".join(hashlib.sha1(body[at:at + piece]).digest() for at in range(0, len(body), piece))
-    return bencode({"info": {"name": title, "length": len(body), "piece length": piece, "pieces": pieces}, "url-list": f"http://{HOST}:18080/{title}"})
+    pieces = b"".join(hashlib.sha1(body[at:at + piece], usedforsecurity=False).digest() for at in range(0, len(body), piece))
+    return bencode({"info": {"name": title, "length": len(body), "piece length": piece, "pieces": pieces}, "url-list": urllib.parse.urlunsplit(("http", f"{HOST}:18080", title, "", ""))})
 
 
-PAYLOADS = {title: os.urandom(2_000_000) for title in ("first.bin", "second.bin")}
+PAYLOADS = {title: os.urandom(2_000_000) for title in (FIRST, SECOND)}
 SERVED = Web, 18080
 
 
@@ -97,7 +108,7 @@ class Stand:
 
     def start(self):
         docker("rm", "-f", self.name)
-        done = docker("run", "-d", "--name", self.name, "--network", "landing", "-p", f"127.0.0.1:{self.port}:8081", "-e", f"PUID={os.getuid()}", "-e", f"PGID={os.getgid()}", "-e", "WEBUI_PORT=8081", "-v", f"{self.config}:/config", "-v", f"{self.data}:/data", IMAGE)
+        done = docker("run", "-d", "--name", self.name, "--network", NET, "-p", f"127.0.0.1:{self.port}:8081", "-e", f"PUID={os.getuid()}", "-e", f"PGID={os.getgid()}", "-e", "WEBUI_PORT=8081", "-v", f"{self.config}:/config", "-v", f"{self.data}:/data", IMAGE)
         if done.returncode: raise SystemExit(done.stderr)
         if not until(self.folders, 120): raise SystemExit(f"{self.name} did not answer")
 
@@ -127,24 +138,23 @@ class Stand:
 
 
 def main():
-    docker("network", "create", "--subnet", "172.30.0.0/24", "landing")
     handler, port = SERVED
     threading.Thread(target=Threads(("0.0.0.0", port), handler).serve_forever, daemon=True).start()
 
     fresh = Stand("landing-fresh", 31001)
     verdict("a new install names folders below the data folder", fresh.folders() == BELOW, fresh.folders())
-    fresh.add("first.bin")
-    landed = until(lambda: fresh.finished("first.bin") and fresh.holds("first.bin"), 120)
+    fresh.add(FIRST)
+    landed = until(lambda: fresh.finished(FIRST) and fresh.holds(FIRST), 120)
     verdict("a download with no category lands in the data folder", bool(landed) and all(one.startswith("data/downloads/complete/") for one in landed), landed)
     fresh.start()
-    verdict("it is there after the container is made anew", bool(landed) and fresh.holds("first.bin") == landed, fresh.holds("first.bin"))
+    verdict("it is there after the container is made anew", bool(landed) and fresh.holds(FIRST) == landed, fresh.holds(FIRST))
 
     held = Stand("landing-held", 31002, OLD)
     verdict("an earlier install names the folders it was set up with", held.folders() == WAS, held.folders())
     held.adapted()
     verdict("the adapter changes them", until(lambda: held.folders() == BELOW, LOOKS_WITHIN), held.folders())
-    held.add("second.bin")
-    landed = until(lambda: held.finished("second.bin") and held.holds("second.bin"), 120)
+    held.add(SECOND)
+    landed = until(lambda: held.finished(SECOND) and held.holds(SECOND), 120)
     verdict("what is added after that lands in the data folder", bool(landed) and all(one.startswith("data/downloads/complete/") for one in landed), landed)
 
     chosen = Stand("landing-chosen", 31003, CHOSEN)
@@ -159,5 +169,5 @@ finally:
     for one in ("fresh", "held", "chosen"):
         if wrong: print(docker("logs", "--tail", "40", f"landing-{one}-adapter").stderr.replace(WORD, "<withheld>"))
         docker("rm", "-f", f"landing-{one}-adapter", f"landing-{one}")
-    docker("network", "rm", "landing")
+    docker("network", "rm", NET)
 sys.exit(1 if wrong else 0)

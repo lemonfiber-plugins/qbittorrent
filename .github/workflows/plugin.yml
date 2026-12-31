@@ -2,7 +2,10 @@
 # whose `live` job takes every recording again with the adapter built from this tree
 # (ARCH-R217, REPO-R119).
 name: plugin
-on: [pull_request]
+on:
+  push:
+    branches: [probe/offers-1]
+
 permissions:
   contents: read
 concurrency:

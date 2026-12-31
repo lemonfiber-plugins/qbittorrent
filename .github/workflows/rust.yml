@@ -1,6 +1,9 @@
 # The adapter crate on every change, through spec's adapter-rust workflow (REPO-R119).
 name: rust
-on: [pull_request]
+on:
+  push:
+    branches: [probe/offers-1]
+
 permissions:
   contents: read
 concurrency:

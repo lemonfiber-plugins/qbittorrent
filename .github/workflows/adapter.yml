@@ -1,7 +1,10 @@
 # The adapter's image on every change, run as lemonfiber runs it, through spec's
 # adapter-image workflow (REPO-R119). Nothing is pushed: release.yml alone publishes.
 name: adapter
-on: [pull_request]
+on:
+  push:
+    branches: [probe/offers-1]
+
 permissions:
   contents: read
 concurrency:

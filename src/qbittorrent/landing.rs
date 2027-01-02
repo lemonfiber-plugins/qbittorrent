@@ -69,7 +69,9 @@ impl Qbittorrent {
         self.prefer(owed).await
     }
 
-    /// Look at where torrents land `after` each wait, until qBittorrent could be asked.
+    /// Look at where torrents land `after` each wait, until qBittorrent could be asked. An
+    /// account it refused, or was shut to, is not presented again for it: not until another one is
+    /// held, an act of the operator's presents it, or qBittorrent was away in between.
     pub async fn landing(&self, after: Duration) {
         loop {
             tokio::time::sleep(after).await;

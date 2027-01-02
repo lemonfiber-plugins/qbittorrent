@@ -19,8 +19,7 @@ async fn main() -> ExitCode {
         std::env::args().skip(1),
         said,
         |settings, key| async move {
-            let web = Web::keeping_sessions()
-                .map_err(|why| format!("no HTTP client could be made: {why}"))?;
+            let web = Web::new().map_err(|why| format!("no HTTP client could be made: {why}"))?;
             let account = Arc::new(UpstreamAccount::in_directory(&settings.configuration));
             let qbittorrent = Arc::new(Qbittorrent::new(Arc::new(web), settings.upstream, account));
             let landing = Arc::clone(&qbittorrent);

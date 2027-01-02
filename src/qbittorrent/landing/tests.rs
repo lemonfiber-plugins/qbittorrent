@@ -1,12 +1,23 @@
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use axum::http::{HeaderValue, StatusCode};
+use lemonfiber_adapter_kit::credential::{Account, AccountHolding};
 use lemonfiber_adapter_kit::endpoint::form_encoded;
-use lemonfiber_fixtures::http::Fake;
+use lemonfiber_adapter_kit::testing::{answered, request, KEY};
+use lemonfiber_contract::wire::{ACT, OPERATORS};
+use lemonfiber_fixtures::http::{Answer, Fake};
 
-use super::super::tests::{asked, client, BASE};
+use super::super::tests::{asked, client, BASE, IN, OUT};
+use super::super::Qbittorrent;
+use crate::adapter::kit;
 
 const STARTED_WITH: &str =
     r#"{"save_path":"/downloads/","temp_path":"/downloads/incomplete","auto_tmm_enabled":true}"#;
+
+const A_MOMENT: Duration = Duration::from_millis(1);
+
+const LONG_AFTER: Duration = Duration::from_millis(100);
 
 fn set(http: &Fake) -> Vec<Option<String>> {
     asked(http)
@@ -60,4 +71,71 @@ async fn it_looks_again_until_qbittorrent_can_be_asked_and_then_no_more() {
     let (qbittorrent, http) = client(vec![(500, ""), (200, STARTED_WITH), (200, "")]);
     qbittorrent.landing(Duration::from_millis(1)).await;
     assert_eq!(asked(&http).len(), 3);
+}
+
+/// The account held, by the last letter of its password.
+struct Changing(Mutex<char>);
+
+impl AccountHolding for Changing {
+    fn account(&self) -> Result<Account, String> {
+        Ok(Account {
+            username: "admin".to_owned(),
+            password: ('a'..=*self.0.lock().unwrap_or_else(PoisonError::into_inner)).collect(),
+        })
+    }
+}
+
+#[tokio::test]
+async fn an_account_qbittorrent_refused_or_is_shut_to_is_not_presented_again() {
+    for refusing in [(401, ""), (200, "Fails."), (403, "banned")] {
+        let (qbittorrent, http) = client(vec![OUT, refusing]);
+        let looking = tokio::time::timeout(LONG_AFTER, qbittorrent.landing(A_MOMENT));
+        assert!(looking.await.is_err(), "{refusing:?}");
+        assert_eq!(asked(&http).len(), 2, "{refusing:?}");
+    }
+}
+
+#[tokio::test]
+async fn it_looks_again_once_another_account_is_held() {
+    let http = Fake::in_turn(
+        [(401, ""), IN, (200, STARTED_WITH), (200, "")]
+            .map(|(status, body)| Answer::reply(status, body))
+            .into(),
+    );
+    let held = Arc::new(Changing(Mutex::new('h')));
+    let qbittorrent = Qbittorrent::new(http.clone(), BASE, held.clone());
+    let looking = tokio::time::timeout(LONG_AFTER, qbittorrent.landing(A_MOMENT));
+    assert!(looking.await.is_err());
+    *held.0.lock().unwrap_or_else(PoisonError::into_inner) = 'p';
+    qbittorrent.landing(A_MOMENT).await;
+    assert_eq!(set(&http).len(), 1);
+}
+
+#[tokio::test]
+async fn it_looks_again_once_an_act_of_the_operator_s_had_the_account_taken() {
+    let (qbittorrent, http) = client(vec![
+        OUT,
+        (401, ""),
+        IN,
+        (200, "[]"),
+        (200, "[]"),
+        (200, STARTED_WITH),
+        (200, ""),
+    ]);
+    let qbittorrent = Arc::new(qbittorrent);
+    let looking = tokio::time::timeout(LONG_AFTER, qbittorrent.landing(A_MOMENT));
+    assert!(looking.await.is_err());
+    let mut acting = request(
+        "POST",
+        "/lemonfiber/download.torrent/v1/transfers",
+        Some(KEY),
+        "{}",
+    );
+    acting
+        .headers_mut()
+        .insert(ACT, HeaderValue::from_static(OPERATORS));
+    let router = kit(KEY.to_owned(), Arc::clone(&qbittorrent)).router();
+    assert_eq!(answered(router, acting).await.0, StatusCode::OK);
+    qbittorrent.landing(A_MOMENT).await;
+    assert_eq!(set(&http).len(), 1);
 }

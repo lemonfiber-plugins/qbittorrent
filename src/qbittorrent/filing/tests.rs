@@ -122,7 +122,7 @@ async fn a_category_the_client_refuses_stops_the_filing_and_says_which() {
         written,
         Err(Failure::Refused { detail, .. }) if detail.contains("tv")
     ));
-    assert_eq!(http.requests().len(), 2);
+    assert_eq!(asked(&http).len(), 2);
 }
 
 #[tokio::test]

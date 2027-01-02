@@ -50,6 +50,24 @@ fronts      = "qbittorrent"
 provides    = ["download.torrent"]
 upstream    = { username = { secret = "upstream-username" }, password = { secret = "upstream-password" } }
 
+[service.offers."download.torrent@1"]
+operations = [
+  "file_under",
+  "filed",
+  "moved",
+  "moving",
+  "peer_port",
+  "pulling",
+  "restrain",
+  "resume",
+  "seeding",
+  "set_peer_port",
+  "stop",
+  "stop_seeding",
+  "throttled",
+  "transfers",
+]
+
 [[secret]]
 id     = "upstream-username"
 of     = "qbittorrent"

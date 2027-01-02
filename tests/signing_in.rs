@@ -1,14 +1,14 @@
 //! A sign-in in each shape qBittorrent answers one, asked through the client the adapter
 //! runs, behind the host-header validation qBittorrent keeps on.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use axum::extract::State;
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::Router;
-use lemonfiber_adapter_kit::credential::Account;
+use lemonfiber_adapter_kit::credential::{Account, AccountHolding};
 use lemonfiber_adapter_kit::web::Web;
 use lemonfiber_ports::service::{Download, Failure, Transfers};
 use qbittorrent_adapter::qbittorrent::Qbittorrent;
@@ -18,7 +18,16 @@ const SESSION: &str = "a-session";
 
 const USERNAME: &str = "admin";
 
-const PASSWORD: &str = "a-password";
+/// The last letter of the password qBittorrent takes.
+const TAKEN: char = 'h';
+
+/// The last letter of one it refuses.
+const WRONG: char = 'p';
+
+/// A password of the letters up to `last`.
+fn a_password(last: char) -> String {
+    ('a'..=last).collect()
+}
 
 #[derive(Clone, Copy)]
 enum Shape {
@@ -64,7 +73,7 @@ async fn login(State(web_ui): State<WebUi>, headers: HeaderMap, form: String) ->
     if !web_ui.validated(&headers) {
         return (StatusCode::UNAUTHORIZED, "Unauthorized").into_response();
     }
-    if form != format!("username={USERNAME}&password={PASSWORD}") {
+    if form != format!("username={USERNAME}&password={}", a_password(TAKEN)) {
         return (StatusCode::OK, "Fails.").into_response();
     }
     let cookie = format!(
@@ -89,7 +98,11 @@ async fn torrents(State(web_ui): State<WebUi>, headers: HeaderMap) -> Response {
     }
 }
 
-async fn asked(shape: Shape, web_ui_port: Option<u16>) -> Option<Result<Vec<Download>, Failure>> {
+async fn signing_in(
+    shape: Shape,
+    web_ui_port: Option<u16>,
+    held: Arc<dyn AccountHolding>,
+) -> Option<Qbittorrent> {
     let listener = TcpListener::bind("127.0.0.1:0").await.ok()?;
     let port = listener.local_addr().ok()?.port();
     let web_ui = WebUi {
@@ -103,15 +116,57 @@ async fn asked(shape: Shape, web_ui_port: Option<u16>) -> Option<Result<Vec<Down
     tokio::spawn(async move {
         let _ = axum::serve(listener, app).await;
     });
-    let qbittorrent = Qbittorrent::new(
-        Arc::new(Web::keeping_sessions().ok()?),
+    Some(Qbittorrent::new(
+        Arc::new(Web::new().ok()?),
         format!("http://127.0.0.1:{port}"),
-        Arc::new(Account {
-            username: USERNAME.to_owned(),
-            password: PASSWORD.to_owned(),
-        }),
-    );
+        held,
+    ))
+}
+
+fn an_account(last: char) -> Account {
+    Account {
+        username: USERNAME.to_owned(),
+        password: a_password(last),
+    }
+}
+
+async fn asked(shape: Shape, web_ui_port: Option<u16>) -> Option<Result<Vec<Download>, Failure>> {
+    let qbittorrent = signing_in(shape, web_ui_port, Arc::new(an_account(TAKEN))).await?;
     Some(qbittorrent.transfers().await)
+}
+
+/// The account held, by the last letter of its password.
+struct HandedOver(Mutex<char>);
+
+impl HandedOver {
+    fn last(&self) -> MutexGuard<'_, char> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+impl AccountHolding for HandedOver {
+    fn account(&self) -> Result<Account, String> {
+        Ok(an_account(*self.last()))
+    }
+}
+
+#[tokio::test]
+async fn a_session_answers_for_no_account_but_the_one_it_was_opened_for() {
+    for shape in [Shape::Taken, Shape::NoContent] {
+        let held = Arc::new(HandedOver(Mutex::new(TAKEN)));
+        let Some(qbittorrent) = signing_in(shape, None, held.clone()).await else {
+            unreachable!("no web UI could be served");
+        };
+        assert!(qbittorrent.transfers().await.is_ok());
+        *held.last() = WRONG;
+        let transfers = qbittorrent.transfers().await;
+        assert!(
+            matches!(transfers, Err(Failure::Unauthorised { .. })),
+            "{transfers:?}"
+        );
+        *held.last() = TAKEN;
+        assert!(qbittorrent.transfers().await.is_ok());
+    }
 }
 
 #[tokio::test]

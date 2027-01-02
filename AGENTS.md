@@ -43,6 +43,10 @@ Re-record whenever the adapter's answers or either digest change.
   account and writes it into the adapter's `upstream.json` as `username` and
   `password`, as the adapter's `upstream` maps them (`ARCH-R315`, `ARCH-R317`);
   the adapter reads it for every sign-in and never logs it.
+- **An account qBittorrent refused is not presented to it again** (`ARCH-R1134`):
+  qBittorrent bans whoever gives five wrong passwords, for an hour. `LIMITS` in
+  `src/qbittorrent.rs` names those numbers, the kit's `Signing` answers from
+  memory within them, and its `Session` holds the cookies for one account.
 - **The core's crates move with the train.** The `rev` in `Cargo.toml` is the
   core commit `targets.toml` names, the same for every `lemonfiber-*` crate.
 - **Moving qBittorrent's digest** means recording every proof's response and

@@ -19,14 +19,19 @@ the PBKDF2 hash of its password into qBittorrent's starting `qBittorrent.conf`,
 writes both into the adapter's `upstream.json`, and hands them to nothing else.
 The adapter signs in whether qBittorrent answers `200 Ok.` with a cookie named `SID`
 or `204` with one named `QBT_SID_` and its web UI port, and carries whichever it set.
+A session serves only the account it was opened with. A password qBittorrent refused
+is not presented again by itself: it bans whoever gives five wrong ones, for an hour.
 qBittorrent's host-header validation stays on: every address it is reached by names
 the port its web UI listens on, which is the port a request's `Host` is held to.
 
 A torrent you add yourself, without a category, lands in `downloads/complete` in
-your data folder. qBittorrent keeps a folder you chose instead: change it in its
-options, under Downloads, as the default save path. Where it still uses the
-folder it was first set up with, `/downloads`, which is no folder of yours, the
-adapter changes that once, and moves nothing that is already downloaded.
+your data folder. To have another folder, change the default save path in
+qBittorrent's options, under Downloads; the adapter leaves a folder you chose as
+it is. Where qBittorrent still names `/downloads`, which is no folder of yours,
+the adapter sets `downloads/complete` in its place, unless qBittorrent is set to
+relocate torrents when the default save path changes: then change it yourself. A
+torrent that stands as failed because its folder could not be written: remove it
+and add it again.
 
 ## What is here
 
